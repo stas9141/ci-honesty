@@ -4,7 +4,7 @@ const path = require('path');
 
 // Each fixture test is written to trip exactly one rule, so these numbers are the
 // specification. A detector change that moves any of them has to be deliberate.
-const EXPECTED_TESTS = 13;
+const EXPECTED_TESTS = 14;
 const EXPECTED = {
   'no-assertion': 1,
   'floating-assertion': 1,
@@ -14,6 +14,8 @@ const EXPECTED = {
   'tautological-matcher': 2,
   'silent-fallback': 2,
   'disabled-test': 1,
+  // A test.skip-guarded loop: conditional-skip (debt), and NOT guarded-assertion on top.
+  'conditional-skip': 1,
 };
 
 const result = scan(path.join(__dirname, 'fixtures'));

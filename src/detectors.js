@@ -195,6 +195,7 @@ function analyzeTestBody(sourceFile, test, ctx) {
   let assertionsInLoops = 0;
   let hasLengthGuard = false;
   let unconditionalSkip = false;
+  let conditionalSkip = false;
   let unresolvedExternal = false;
   const calledNames = new Set();
   let firstAssertionNode = null;
@@ -271,6 +272,7 @@ function analyzeTestBody(sourceFile, test, ctx) {
           findings.push(finding('disabled-test', sourceFile, node, test,
             'Skipped unconditionally. It reports as skipped, not as a pass, but it covers nothing.'));
         } else {
+          conditionalSkip = true;
           findings.push(finding('conditional-skip', sourceFile, node, test,
             'The test decides at runtime whether to run; a broken environment reads as a skip, not a failure.'));
         }
@@ -327,12 +329,15 @@ function analyzeTestBody(sourceFile, test, ctx) {
       findings.push(finding('no-assertion', sourceFile, test.node, test,
         'The body contains no assertion, directly or through a helper that asserts. It passes as long as nothing throws.'));
     }
-  } else if (unguardedAssertions === 0) {
+  } else if (unguardedAssertions === 0 && !conditionalSkip) {
+    // A runtime `test.skip(cond)` already routes the precondition-false case to a skip, not
+    // a pass, so a guard around the assertions is not a false green — conditional-skip
+    // (debt) already flags it for a human. Calling it cannot-fail on top would double-count.
     findings.push(finding('guarded-assertion', sourceFile, firstAssertionNode || test.node, test,
       'Every assertion in this test sits inside a condition or loop. When the condition is false the test still reports green.'));
   }
 
-  if (assertionsInLoops > 0 && !hasLengthGuard && unguardedAssertions > 0) {
+  if (assertionsInLoops > 0 && !hasLengthGuard && unguardedAssertions > 0 && !conditionalSkip) {
     findings.push(finding('loop-only-assertion', sourceFile, firstAssertionNode || test.node, test,
       'Assertions inside the loop are skipped entirely when the collection is empty, and nothing asserts that it is not.'));
   }
