@@ -52,6 +52,17 @@ const FUNCTION_KINDS = new Set([
   ts.SyntaxKind.FunctionDeclaration,
 ]);
 
+// A `for...of` over a non-empty array literal runs its body at least once, so the
+// assertions inside it are neither guarded nor loop-only — they always execute, and the
+// test can fail. An empty literal (`[]`) is intentionally not covered: there the loop
+// never runs, which is exactly what loop-only-assertion is for.
+function loopAlwaysRuns(node) {
+  if (!ts.isForOfStatement(node)) return false;
+  const iter = node.expression;
+  return ts.isArrayLiteralExpression(iter)
+    && iter.elements.some((el) => !ts.isSpreadElement(el));
+}
+
 function finding(rule, sourceFile, node, test, detail) {
   return {
     rule,
@@ -194,8 +205,9 @@ function analyzeTestBody(sourceFile, test, ctx) {
       && node.elseStatement
       && containsFailureSignal(node.thenStatement)
       && containsFailureSignal(node.elseStatement);
-    if (GUARD_KINDS.has(node.kind) && !exhaustiveBranch) nextDepth.guard = depth.guard + 1;
-    if (LOOP_KINDS.has(node.kind)) nextDepth.loop = depth.loop + 1;
+    const alwaysRuns = loopAlwaysRuns(node);
+    if (GUARD_KINDS.has(node.kind) && !exhaustiveBranch && !alwaysRuns) nextDepth.guard = depth.guard + 1;
+    if (LOOP_KINDS.has(node.kind) && !alwaysRuns) nextDepth.loop = depth.loop + 1;
     if (FUNCTION_KINDS.has(node.kind) && node !== test.fn) {
       const owner = node.parent && ts.isCallExpression(node.parent) ? node.parent : null;
       if (owner && isIterationCall(owner)) {

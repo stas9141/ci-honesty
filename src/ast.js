@@ -19,6 +19,11 @@ const HOOKS = new Set([
   'step', 'use', 'setTimeout', 'slow', 'info', 'extend', 'configure',
 ]);
 
+// The only properties a real test definition carries after `test`/`it`. Anything else —
+// `test.annotations.find(...)` in a reporter, a local `it.cases.map(...)` — is a method
+// call on a variable that merely shares the name, not a test, and must not be read as one.
+const TEST_MODIFIERS = new Set(['skip', 'only', 'fixme', 'todo', 'failing', 'each', 'concurrent']);
+
 const ASSERTION_ROOTS = /^(expect|assert|chai|should|comparator|compare|verify|validate|ensure)/i;
 const ASSERTION_MEMBERS = /^(assert|expect|verify|validate|ensure|should|must)/i;
 const MATCHER_FN = /^to(Be|Have|Equal|Contain|Match|Throw|Strict|Pass|Close|Satisfy)/;
@@ -68,6 +73,10 @@ function isTestCall(node) {
   const rest = parts.slice(1);
   if (!TEST_CALLEES.has(root)) return null;
   if (rest.some((p) => p === 'describe' || HOOKS.has(p))) return null;
+  // A chain that is not made purely of test modifiers is a method call on something that
+  // happens to be named `test`/`it`, not a test. Without this, `test.annotations.find(cb)`
+  // in a Playwright reporter reads as an assertion-free test.
+  if (rest.some((p) => !TEST_MODIFIERS.has(p))) return null;
   const modifiers = rest.filter((p) => p !== 'each');
   const fn = node.arguments.find((a) => ts.isArrowFunction(a) || ts.isFunctionExpression(a));
   const title = node.arguments.find((a) => ts.isStringLiteralLike(a) || ts.isTemplateExpression(a));

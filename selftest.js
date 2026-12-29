@@ -4,7 +4,7 @@ const path = require('path');
 
 // Each fixture test is written to trip exactly one rule, so these numbers are the
 // specification. A detector change that moves any of them has to be deliberate.
-const EXPECTED_TESTS = 11;
+const EXPECTED_TESTS = 13;
 const EXPECTED = {
   'no-assertion': 1,
   'floating-assertion': 1,
